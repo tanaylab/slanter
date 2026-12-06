@@ -1,2 +1,5 @@
+url: https://tanaylab.github.io/slanter/
 figures:
   fig.asp: 1
+template:
+  bootstrap: 5

@@ -4,7 +4,7 @@ author: Oren Ben-Kiki
 date: 2020-08-13
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{meristems}
+  %\VignetteIndexEntry{Analyzing meristems data}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -45,7 +45,7 @@ process we want to analyze.
 
 So, we try:
 
-```{r, fig.show='hold'}
+```{r, fig.show='hold', fig.alt='Heatmap of the meristems data clustered by hclust, showing two sharp blocks and a mixed group.'}
 pheatmap::pheatmap(meristems, show_rownames=FALSE, show_colnames=FALSE)
 ```
 
@@ -59,7 +59,7 @@ all. This would preserve the data's order; if we had an a-priori order, this wou
 we'd need to do to visualize the data. However, in our case, there is no such a-priori order - it is
 exactly that which we are trying to extract from the data. That is, if we try:
 
-```{r, fig.show='hold'}
+```{r, fig.show='hold', fig.alt='Heatmap of the meristems data in its original order, showing no visible structure.'}
 pheatmap::pheatmap(meristems, show_rownames=FALSE, show_colnames=FALSE, cluster_rows=FALSE, cluster_cols=FALSE)
 ```
 
@@ -85,7 +85,7 @@ Technically, a "slanted matrix" is a matrix which is reordered such that its hig
 close to the diagonal as possible. This, in theory, should give us a clearer indication of the
 overall structure of the similarity data. Ignoring clustering for a moment, we therefore try:
 
-```{r, fig.show='hold'}
+```{r, fig.show='hold', fig.alt='Heatmap of the meristems data in the slanted order, showing a smooth gradient along the diagonal.'}
 sheatmap(meristems, order_data=similarity, show_rownames=FALSE, show_colnames=FALSE, cluster_rows=FALSE, cluster_cols=FALSE)
 ```
 
@@ -133,7 +133,7 @@ might reasonably assume the only problem is not with that tree as of itself, but
 it is essentially in a random order. Assuming all this, we can ask `sheatmap` to use the same
 `hclust` as `pheatmap`, and merely reorder it for improved visualization, by writing:
 
-```{r, fig.show='hold'}
+```{r, fig.show='hold', fig.alt='Heatmap of the meristems data with the hclust trees reordered toward the slanted order.'}
 sheatmap(meristems, order_data=similarity, show_rownames=FALSE, show_colnames=FALSE, oclust_rows=FALSE, oclust_cols=FALSE)
 ```
 
@@ -151,7 +151,7 @@ The default behavior for `sheatmap` is to use `oclust` instead of `hclust`, that
 clustering tree which is constrained to be compatible with the "ideal" slanted order. Thus, we can
 replace the simple use of `pheatmap` with the simple use of `sheatmap`:
 
-```{r, fig.show='hold'}
+```{r, fig.show='hold', fig.alt='Heatmap of the meristems data in the slanted order, with ordered clustering trees.'}
 sheatmap(meristems, order_data=similarity, show_rownames=FALSE, show_colnames=FALSE)
 ```
 
@@ -159,7 +159,7 @@ Much better - here we not only the see the clear gradient as before, but also th
 naturally to a few phases (that smoothly transition from one to the next). We can highlight this by
 using the `cutree` flags:
 
-```{r, fig.show='hold'}
+```{r, fig.show='hold', fig.alt='Heatmap of the meristems data in the slanted order, split into five phases by the ordered clustering trees.'}
 sheatmap(meristems, order_data=similarity, show_rownames=FALSE, show_colnames=FALSE, cutree_rows=5, cutree_cols=5)
 ```
 
@@ -210,7 +210,7 @@ annotation <- data.frame(group=factor(groups), row.names=rownames(meristems))
 
 We pass the groups to `sheatmap` as a column of the annotations:
 
-```{r, fig.show='hold'}
+```{r, fig.show='hold', fig.alt='Heatmap of the meristems data with three groups kept together, each slanted within itself.'}
 sheatmap(meristems, order_data=similarity, show_rownames=FALSE, show_colnames=FALSE,
          annotation_row=annotation, annotation_col=annotation, groups_rows='group', groups_cols='group')
 ```
