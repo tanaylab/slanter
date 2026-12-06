@@ -3,7 +3,7 @@ pkgdown: 2.1.1
 pkgdown_sha: ~
 articles:
   meristems: meristems.html
-last_built: 2026-12-06T19:17Z
+last_built: 2026-12-06T19:32Z
 urls:
   reference: https://tanaylab.github.io/slanter/reference
   article: https://tanaylab.github.io/slanter/articles
