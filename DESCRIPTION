@@ -12,6 +12,7 @@ Encoding: UTF-8
 License: MIT + file LICENSE
 URL: https://tanaylab.github.io/slanter/, https://github.com/tanaylab/slanter
 BugReports: https://github.com/tanaylab/slanter/issues
+Depends: R (>= 2.10)
 Imports: Matrix, pheatmap, stats
 LazyData: true
 Suggests: knitr, rmarkdown, testthat
