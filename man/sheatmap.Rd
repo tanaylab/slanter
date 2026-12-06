@@ -123,8 +123,7 @@ In addition, you can give this function any of the \code{pheatmap} flags, and it
 them on. This allows full control over the diagram's features.
 
 Note that \code{clustering_callback} is not supported. In addition, the default
-\code{clustering_method} here is \code{ward.D2} instead of \code{complete}, since the only
-methods supported by \code{oclust} are \code{ward.D} and \code{ward.D2}.
+\code{clustering_method} here is \code{ward.D2} instead of \code{complete}.
 }
 \examples{
 slanter::sheatmap(cor(t(mtcars)))

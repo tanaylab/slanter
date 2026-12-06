@@ -31,3 +31,11 @@ test_that("sheatmap reorders a tree toward the patched order", {
     data <- shown_data(patch_rows_order=rev, oclust_rows=FALSE, cluster_cols=FALSE)
     expect_equal(rownames(data), rownames(sheatmap_data)[reorder_hclust(clusters, rev(orders$rows))$order])
 })
+
+test_that("sheatmap clusters by any method", {
+    orders <- slanted_orders(sheatmap_data)
+    for (method in c('ward.D2', 'ward.D', 'single', 'complete', 'average')) {
+        data <- shown_data(clustering_method=method, cluster_cols=FALSE)
+        expect_equal(rownames(data), rownames(sheatmap_data)[orders$rows])
+    }
+})

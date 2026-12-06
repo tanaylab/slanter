@@ -252,8 +252,7 @@ slanted_reorder <- function(data, order_data=NULL, order_rows=TRUE, order_cols=T
 #' them on. This allows full control over the diagram's features.
 #'
 #' Note that \code{clustering_callback} is not supported. In addition, the default
-#' \code{clustering_method} here is \code{ward.D2} instead of \code{complete}, since the only
-#' methods supported by \code{oclust} are \code{ward.D} and \code{ward.D2}.
+#' \code{clustering_method} here is \code{ward.D2} instead of \code{complete}.
 #'
 #' @param data A rectangular matrix to plot. Unless \code{order_data} is specified, its values are used to compute
 #'        the orders, so they must be valid for \code{slanted_orders}.
@@ -314,7 +313,6 @@ sheatmap <- function(data, ...,
                      clustering_method='ward.D2',
                      clustering_callback=NA) {
     stopifnot(is.na(clustering_callback))  # Not implemented.
-    stopifnot(clustering_method %in% c('ward.D', 'ward.D2'))
 
     if (is.null(order_data)) {
         order_data <- data
