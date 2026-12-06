@@ -1,7 +1,7 @@
 #' Sample RNA data of similarity between batches of 1000 cells of tomato meristem cells.
 #'
 #' This is a simple matrix where each entry is the similarity (correlation) between a pair of
-#' batches. Negative correlations were changed to zero to simplify the analysis.
+#' batches. Some of the correlations are negative.
 #'
 #' @docType data
 #'
