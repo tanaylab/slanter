@@ -31,6 +31,9 @@ the indices in the returned \code{hclust} object will refer to the post-reorder 
 
 This can be applied to the results of \code{slanted_reorder}, to give a "plausible"
 clustering for the data.
+
+The height of each merge is the distance between its two sub-trees. If this is lower than the height
+of one of them, it is raised to that height.
 }
 \examples{
 clusters <- slanter::oclust(dist(mtcars), order=1:dim(mtcars)[1])

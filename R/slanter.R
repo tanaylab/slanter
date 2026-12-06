@@ -536,6 +536,9 @@ permute_merge <- function(merge, new_of_old) {
 #' This can be applied to the results of \code{slanted_reorder}, to give a "plausible"
 #' clustering for the data.
 #'
+#' The height of each merge is the distance between its two sub-trees. If this is lower than the height
+#' of one of them, it is raised to that height.
+#'
 #' @param distances A distances object (as created by \code{stats::dist}).
 #' @param method The clustering method to use (only \code{ward.D} and \code{ward.D2} are supported).
 #' @param order If specified, assume the data will be re-ordered by this order.
@@ -590,11 +593,12 @@ oclust <- function(distances, method='ward.D2', order=NULL, members=NULL) {
 
         merge[merge_index,] <- grouped_indices
 
-        delta_height <- adjacent_distances[low_index]
+        merge_height <- adjacent_distances[low_index]
         if (sqrt_height) {
-            delta_height <- sqrt(delta_height)
+            merge_height <- sqrt(merge_height)
         }
-        height[merge_index] <- max(merged_height[merged_indices]) + delta_height
+        # The order may force a merge closer than one of its children, so it is raised to their height.
+        height[merge_index] <- max(merged_height[merged_indices], merge_height)
 
         merged_height[merged_indices] <- height[merge_index]
 
