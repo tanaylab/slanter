@@ -15,7 +15,8 @@ slanted_orders(
 )
 }
 \arguments{
-\item{data}{A rectangular matrix containing non-negative values.}
+\item{data}{A rectangular matrix. If \code{squared_order}, the values are squared, so a negative value
+weighs as much as its absolute value. Otherwise, the values can't be negative.}
 
 \item{order_rows}{Whether to reorder the rows.}
 
@@ -38,6 +39,10 @@ this produces better results than clustering (e.g. as done by \code{pheatmap}). 
 clustering does not care about the order of each two sub-partitions. That is, clustering is as
 happy with \code{((2, 1), (4, 3))} as it is with the more sensible \code{((1, 2), (3, 4))}. As a
 result, visualizations of similarities using naive clustering can be misleading.
+}
+\details{
+When both the rows and the columns are reordered, the result is as good as its mirror (both orders
+reversed). Of the two, this returns the one closer to the original orders.
 }
 \examples{
 slanter::slanted_orders(cor(t(mtcars)))

@@ -6,7 +6,11 @@
 #' happy with \code{((2, 1), (4, 3))} as it is with the more sensible \code{((1, 2), (3, 4))}. As a
 #' result, visualizations of similarities using naive clustering can be misleading.
 #'
-#' @param data A rectangular matrix containing non-negative values.
+#' When both the rows and the columns are reordered, the result is as good as its mirror (both orders
+#' reversed). Of the two, this returns the one closer to the original orders.
+#'
+#' @param data A rectangular matrix. If \code{squared_order}, the values are squared, so a negative value
+#'        weighs as much as its absolute value. Otherwise, the values can't be negative.
 #' @param order_rows Whether to reorder the rows.
 #' @param order_cols Whether to reorder the columns.
 #' @param squared_order Whether to reorder to minimize the l2 norm (otherwise minimizes the l1 norm).
@@ -23,152 +27,151 @@ slanted_orders <- function(data, order_rows=TRUE, order_cols=TRUE,
                            squared_order=TRUE, same_order=FALSE,
                            discount_outliers=TRUE,
                            max_spin_count=10) {
-
     rows_count <- dim(data)[1]
     cols_count <- dim(data)[2]
 
-    row_indices <- as.vector(1:rows_count)
-    col_indices <- as.vector(1:cols_count)
-
-    best_rows_permutation <- row_indices
-    best_cols_permutation <- col_indices
-
     stopifnot(!same_order || (order_rows && order_cols))
-
-    if (same_order) {
-        stopifnot(rows_count == cols_count)
-        permutation <- row_indices
+    stopifnot(!same_order || rows_count == cols_count)
+    if (!squared_order && any(data < 0)) {
+        stop('negative data with squared_order=FALSE')
     }
 
+    orders <- list(rows=1:rows_count, cols=1:cols_count)
+
     if (order_rows || order_cols) {
-        stopifnot(min(data) >= 0)
+        data <- as.matrix(data) + 0.0
         if (squared_order) {
             data <- data * data
         }
 
-        reorder_phase <- function() {
-            rows_permutation <- best_rows_permutation
-            cols_permutation <- best_cols_permutation
-            spinning_rows_count <- 0
-            spinning_cols_count <- 0
-            spinning_same_count <- 0
-            was_changed <- TRUE
-            error_rows <- NULL
-            error_cols <- NULL
-            error_same <- NULL
-            while (was_changed) {
-                was_changed <- FALSE
-                ideal_index <- NULL
-                if (order_rows) {
-                    sum_indexed_rows <- rowSums(sweep(data, 2, col_indices, `*`))
-                    sum_squared_rows <- rowSums(data)
-                    sum_squared_rows[sum_squared_rows <= 0] = 1
-                    ideal_row_index <- sum_indexed_rows / sum_squared_rows
-
-                    if (same_order) {
-                        ideal_index <- ideal_row_index
-                    } else {
-                        ideal_row_index <- ideal_row_index * (rows_count / cols_count)
-                        new_rows_permutation <- order(ideal_row_index)
-                        error <- new_rows_permutation - ideal_row_index
-                        new_error_rows <- sum(error * error)
-                        new_changed <- any(new_rows_permutation != row_indices)
-                        if (is.null(error_rows) || new_error_rows < error_rows) {
-                            error_rows <- new_error_rows
-                            spinning_rows_count <- 0
-                            best_rows_permutation <<- rows_permutation[new_rows_permutation]
-                        } else {
-                            spinning_rows_count <- spinning_rows_count + 1
-                        }
-                        if (new_changed && spinning_rows_count < max_spin_count) {
-                            was_changed <- TRUE
-                            data <- data[new_rows_permutation,]
-                            rows_permutation <- rows_permutation[new_rows_permutation]
-                        }
-                    }
-                }
-
-                if (order_cols) {
-                    sum_indexed_cols <- colSums(sweep(data, 1, row_indices, `*`))
-                    sum_squared_cols <- colSums(data)
-                    sum_squared_cols[sum_squared_cols <= 0] = 1
-                    ideal_col_index <- sum_indexed_cols / sum_squared_cols
-
-                    if (same_order) {
-                        ideal_index <- (ideal_index + ideal_col_index) / 2
-                    } else {
-                        ideal_col_index <- ideal_col_index * (cols_count / rows_count)
-                        new_cols_permutation <- order(ideal_col_index)
-                        error <- new_cols_permutation - ideal_col_index
-                        new_error_cols <- sum(error * error)
-                        new_changed <- any(new_cols_permutation != col_indices)
-                        if (is.null(error_cols) || new_error_cols < error_cols) {
-                            error_cols <- new_error_cols
-                            spinning_cols_count <- 0
-                            best_cols_permutation <<- cols_permutation[new_cols_permutation]
-                        } else {
-                            spinning_cols_count <- spinning_cols_count + 1
-                        }
-                        if (new_changed && spinning_cols_count < max_spin_count) {
-                            was_changed <- TRUE
-                            data <- data[,new_cols_permutation]
-                            cols_permutation <- cols_permutation[new_cols_permutation]
-                        }
-                    }
-                }
-
-                if (!is.null(ideal_index)) {
-                    new_permutation <- order(ideal_index)
-                    error <- new_permutation - ideal_index
-                    new_error_same <- sum(error * error)
-                    new_changed <- any(new_permutation != row_indices)
-                    if (is.null(error_same) || new_error_same < error_same) {
-                        error_same <- new_error_same
-                        spinning_same_count <- 0
-                        best_permutation <- permutation[new_permutation]
-                        best_rows_permutation <<- best_permutation
-                        best_cols_permutation <<- best_permutation
-                    } else {
-                        spinning_same_count <- spinning_same_count + 1
-                    }
-                    if (new_changed && spinning_same_count < max_spin_count) {
-                        was_changed <- TRUE
-                        data <- data[new_permutation,new_permutation]
-                        permutation <- permutation[new_permutation]
-                        rows_permutation <- permutation
-                        cols_permutation <- permutation
-                    }
-                }
-            }
-        }
-
-        reorder_phase()
+        orders <- reorder_phase(data, orders, order_rows, order_cols, same_order, max_spin_count)
 
         if (discount_outliers) {
-            data <- data[best_rows_permutation,best_cols_permutation]
+            discounted_data <- discounted_outliers(data[orders$rows, orders$cols, drop=FALSE])
+            orders <- reorder_phase(discounted_data, orders, order_rows, order_cols, same_order, max_spin_count)
+        }
 
-            row_indices_matrix <- matrix(rep(row_indices, each=cols_count),
-                                         nrow=rows_count, ncol=cols_count, byrow=TRUE)
-            col_indices_matrix <- matrix(rep(col_indices, each=rows_count),
-                                         nrow=rows_count, ncol=cols_count, byrow=FALSE)
-
-            rows_per_col <- rows_count / cols_count
-            cols_per_row <- cols_count / rows_count
-
-            ideal_row_indices_matrix <- col_indices_matrix * rows_per_col
-            ideal_col_indices_matrix <- row_indices_matrix * cols_per_row
-
-            row_distance_matrix <- row_indices_matrix - ideal_row_indices_matrix
-            col_distance_matrix <- col_indices_matrix - ideal_col_indices_matrix
-
-            weight_matrix <- (1 + abs(row_distance_matrix)) * (1 + abs(col_distance_matrix))
-            data <- data / weight_matrix
-
-            reorder_phase()
+        # A slant of both axes is as good as its mirror (both orders reversed), so which of the two it ends with
+        # would depend on rounding. Take the one closer to the original orders.
+        if (order_rows && order_cols) {
+            mirrored_closeness <- closeness(rev(orders$rows)) + closeness(rev(orders$cols))
+            if (mirrored_closeness > closeness(orders$rows) + closeness(orders$cols)) {
+                orders <- list(rows=rev(orders$rows), cols=rev(orders$cols))
+            }
         }
     }
 
-    return (list(rows=best_rows_permutation, cols=best_cols_permutation))
+    return (orders)
+}
+
+# How close the permutation is to the original order: the sum of each position times the index placed at it, which
+# is largest for the original order.
+closeness <- function(permutation) {
+    return (sum(as.numeric(seq_along(permutation)) * permutation))
+}
+
+# Reorder the rows and/or columns of the data, which is in the order of the base orders (a list with rows and cols).
+# Return the best orders found, as permutations of the original order.
+reorder_phase <- function(data, base_orders, order_rows, order_cols, same_order, max_spin_count) {
+    rows_count <- dim(data)[1]
+    cols_count <- dim(data)[2]
+    rows_permutation <- base_orders$rows
+    cols_permutation <- base_orders$cols
+    best_orders <- base_orders
+    best_error <- NULL
+    spinning_count <- 0
+
+    # Each spin sorts the rows, then the columns (or both together), by their ideal positions. The best spin is the
+    # one whose sorts have the least total error. A spin with no better error than the best adds to the spinning count.
+    repeat {
+        was_changed <- FALSE
+        error <- 0
+
+        if (same_order) {
+            ideal_index <- (ideal_row_indices(data) + ideal_col_indices(data)) / 2
+            new_permutation <- order(ideal_index)
+            error <- error + sort_error(ideal_index, new_permutation)
+            was_changed <- was_changed || any(new_permutation != 1:rows_count)
+            data <- data[new_permutation, new_permutation, drop=FALSE]
+            rows_permutation <- rows_permutation[new_permutation]
+            cols_permutation <- rows_permutation
+        } else {
+            if (order_rows) {
+                ideal_row_index <- ideal_row_indices(data) * (rows_count / cols_count)
+                new_rows_permutation <- order(ideal_row_index)
+                error <- error + sort_error(ideal_row_index, new_rows_permutation)
+                was_changed <- was_changed || any(new_rows_permutation != 1:rows_count)
+                data <- data[new_rows_permutation, , drop=FALSE]
+                rows_permutation <- rows_permutation[new_rows_permutation]
+            }
+
+            if (order_cols) {
+                ideal_col_index <- ideal_col_indices(data) * (cols_count / rows_count)
+                new_cols_permutation <- order(ideal_col_index)
+                error <- error + sort_error(ideal_col_index, new_cols_permutation)
+                was_changed <- was_changed || any(new_cols_permutation != 1:cols_count)
+                data <- data[, new_cols_permutation, drop=FALSE]
+                cols_permutation <- cols_permutation[new_cols_permutation]
+            }
+        }
+
+        if (is.null(best_error) || error < best_error) {
+            best_error <- error
+            spinning_count <- 0
+            best_orders <- list(rows=rows_permutation, cols=cols_permutation)
+        } else {
+            spinning_count <- spinning_count + 1
+        }
+
+        if (!was_changed || spinning_count >= max_spin_count) {
+            return (best_orders)
+        }
+    }
+}
+
+# The ideal position of each row of the data: the mean of the column positions, weighted by the row's values (zero
+# for a row without values).
+ideal_row_indices <- function(data) {
+    sum_indexed_rows <- rowSums(sweep(data, 2, 1:dim(data)[2], `*`))
+    sum_squared_rows <- rowSums(data)
+    sum_squared_rows[sum_squared_rows <= 0] <- 1
+    return (sum_indexed_rows / sum_squared_rows)
+}
+
+# The ideal position of each column of the data: the mean of the row positions, weighted by the column's values
+# (zero for a column without values).
+ideal_col_indices <- function(data) {
+    sum_indexed_cols <- colSums(sweep(data, 1, 1:dim(data)[1], `*`))
+    sum_squared_cols <- colSums(data)
+    sum_squared_cols[sum_squared_cols <= 0] <- 1
+    return (sum_indexed_cols / sum_squared_cols)
+}
+
+# The error of the permutation that sorts the ideal index: the squared distances between the position of each entry
+# and its ideal position, summed.
+sort_error <- function(ideal_index, permutation) {
+    return (sum((seq_along(permutation) - ideal_index[permutation]) ^ 2))
+}
+
+# The data divided by the distance of each entry from the diagonal, which discounts the outliers far from it.
+discounted_outliers <- function(data) {
+    rows_count <- dim(data)[1]
+    cols_count <- dim(data)[2]
+
+    row_indices_matrix <- matrix(rep(1:rows_count, times=cols_count), nrow=rows_count, ncol=cols_count)
+    col_indices_matrix <- matrix(rep(1:cols_count, each=rows_count), nrow=rows_count, ncol=cols_count)
+
+    rows_per_col <- rows_count / cols_count
+    cols_per_row <- cols_count / rows_count
+
+    ideal_row_indices_matrix <- col_indices_matrix * rows_per_col
+    ideal_col_indices_matrix <- row_indices_matrix * cols_per_row
+
+    row_distance_matrix <- row_indices_matrix - ideal_row_indices_matrix
+    col_distance_matrix <- col_indices_matrix - ideal_col_indices_matrix
+
+    weight_matrix <- (1 + abs(row_distance_matrix)) * (1 + abs(col_distance_matrix))
+    return (data / weight_matrix)
 }
 
 #' Reorder data rows and columns to move high values close to the diagonal.
@@ -178,8 +181,10 @@ slanted_orders <- function(data, order_rows=TRUE, order_cols=TRUE,
 #' returns the reordered data. Commonly used in \code{pheatmap(slanted_reorder(data), ...)}, and of
 #' course \code{sheatmap} does this internally for you.
 #'
-#' @param data A rectangular matrix to reorder, of non-negative values (unless \code{order_data} is specified).
-#' @param order_data An optional matrix of non-negative values of the same size to use for computing the orders.
+#' @param data A rectangular matrix to reorder. Unless \code{order_data} is specified, its values are used to compute
+#'        the orders, so they must be valid for \code{slanted_orders}.
+#' @param order_data An optional matrix of the same size to use for computing the orders. Its values must be valid
+#'        for \code{slanted_orders}.
 #' @param order_rows Whether to reorder the rows.
 #' @param order_cols Whether to reorder the columns.
 #' @param squared_order Whether to reorder to minimize the l2 norm (otherwise minimizes the l1 norm).
@@ -250,8 +255,10 @@ slanted_reorder <- function(data, order_data=NULL, order_rows=TRUE, order_cols=T
 #' \code{clustering_method} here is \code{ward.D2} instead of \code{complete}, since the only
 #' methods supported by \code{oclust} are \code{ward.D} and \code{ward.D2}.
 #'
-#' @param data A rectangular matrix to plot, of non-negative values (unless \code{order_data} is specified).
-#' @param order_data An optional matrix of non-negative values of the same size to use for computing the orders.
+#' @param data A rectangular matrix to plot. Unless \code{order_data} is specified, its values are used to compute
+#'        the orders, so they must be valid for \code{slanted_orders}.
+#' @param order_data An optional matrix of the same size to use for computing the orders. Its values must be valid
+#'        for \code{slanted_orders}.
 #' @param annotation_row Optional data frame describing each row.
 #' @param annotation_col Optional data frame describing each column.
 #' @param order_rows Whether to reorder the rows. Otherwise, use the current order.

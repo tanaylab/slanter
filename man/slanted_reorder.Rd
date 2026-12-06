@@ -15,9 +15,11 @@ slanted_reorder(
 )
 }
 \arguments{
-\item{data}{A rectangular matrix to reorder, of non-negative values (unless \code{order_data} is specified).}
+\item{data}{A rectangular matrix to reorder. Unless \code{order_data} is specified, its values are used to compute
+the orders, so they must be valid for \code{slanted_orders}.}
 
-\item{order_data}{An optional matrix of non-negative values of the same size to use for computing the orders.}
+\item{order_data}{An optional matrix of the same size to use for computing the orders. Its values must be valid
+for \code{slanted_orders}.}
 
 \item{order_rows}{Whether to reorder the rows.}
 

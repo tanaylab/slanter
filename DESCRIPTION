@@ -7,10 +7,10 @@ Authors@R: c(
         person("Oren", "Ben-Kiki", email="oren@ben-kiki.org", role=c("aut", "cre")),
         person("Weizmann Institute of Science", role="cph")
     )
-RoxygenNote: 7.0.2
+RoxygenNote: 7.3.2
 Encoding: UTF-8
 License: MIT + file LICENSE
 Imports: Matrix, pheatmap, pracma, stats
 LazyData: true
-Suggests: knitr, rmarkdown
+Suggests: knitr, rmarkdown, testthat
 VignetteBuilder: knitr

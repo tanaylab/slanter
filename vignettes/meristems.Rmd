@@ -106,11 +106,12 @@ will also work just as well for a rectangular or an asymmetric similarity matrix
 The `sheatmap` function wraps all this (with additional functionality described below),
 similarly to the way `pheatmap` wraps the unordered `hclust` functionality.
 
-The similarity data used for reordering must contain only non-negative values. Here we are showing
-correlation data, which can be negative. To overcome this we have chosen to set all negative
-correlation to zero, and we use the `order_data` which allows displaying the original (possibly
-negative) data while ordering by another (non-negative) data. Clustering (described below) is always
-done on the original data.
+By default (`squared_order=TRUE`), the data is squared before ordering, so a negative value weighs as
+much as its absolute value. Here we are showing correlation data, where a strong negative correlation
+should not pull two batches together. Therefore we have chosen to set all negative correlation to
+zero, and we use the `order_data` which allows displaying the original (possibly negative) data while
+ordering by another (non-negative) data. Clustering (described below) is always done on the original
+data.
 
 ## Reordered Clustering
 

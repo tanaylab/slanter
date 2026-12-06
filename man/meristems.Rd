@@ -4,7 +4,9 @@
 \name{meristems}
 \alias{meristems}
 \title{Sample RNA data of similarity between batches of 1000 cells of tomato meristem cells.}
-\format{A simple square matrix.}
+\format{
+A simple square matrix.
+}
 \usage{
 data(meristems)
 }

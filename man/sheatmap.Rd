@@ -28,11 +28,13 @@ sheatmap(
 )
 }
 \arguments{
-\item{data}{A rectangular matrix to plot, of non-negative values (unless \code{order_data} is specified).}
+\item{data}{A rectangular matrix to plot. Unless \code{order_data} is specified, its values are used to compute
+the orders, so they must be valid for \code{slanted_orders}.}
 
 \item{...}{Additional flags to pass to \code{pheatmap}.}
 
-\item{order_data}{An optional matrix of non-negative values of the same size to use for computing the orders.}
+\item{order_data}{An optional matrix of the same size to use for computing the orders. Its values must be valid
+for \code{slanted_orders}.}
 
 \item{annotation_col}{Optional data frame describing each column.}
 
