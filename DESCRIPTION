@@ -10,7 +10,7 @@ Authors@R: c(
 RoxygenNote: 7.3.2
 Encoding: UTF-8
 License: MIT + file LICENSE
-Imports: Matrix, pheatmap, pracma, stats
+Imports: Matrix, pheatmap, stats
 LazyData: true
 Suggests: knitr, rmarkdown, testthat
 VignetteBuilder: knitr

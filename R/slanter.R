@@ -503,6 +503,9 @@ pre_ordered_hclust <- function(clusters) {
     new_of_old <- Matrix::invPerm(old_of_new)
     clusters$merge <- permute_merge(clusters$merge, new_of_old)
     clusters$order <- 1:length(clusters$order)
+    if (!is.null(clusters$labels)) {
+        clusters$labels <- clusters$labels[old_of_new]
+    }
     return (clusters)
 }
 
@@ -531,16 +534,17 @@ permute_merge <- function(merge, new_of_old) {
 #' the indices in the returned \code{hclust} object will refer to the post-reorder data locations,
 #' **not** to the current data locations.
 #'
-#' Currently, the only methods supported are \code{ward.D} and \code{ward.D2}.
+#' This is \code{ehclust} with an \code{order}, with the entries renumbered by their positions in this order.
 #'
 #' This can be applied to the results of \code{slanted_reorder}, to give a "plausible"
 #' clustering for the data.
 #'
-#' The height of each merge is the distance between its two sub-trees. If this is lower than the height
-#' of one of them, it is raised to that height.
+#' The height of each merge is the distance between its two sub-trees. If this is lower than the height of one of
+#' them, it is raised to that height.
 #'
-#' @param distances A distances object (as created by \code{stats::dist}).
-#' @param method The clustering method to use (only \code{ward.D} and \code{ward.D2} are supported).
+#' @param distances A distances object (as created by \code{stats::dist}), or a symmetric square matrix.
+#' @param method The clustering method to use: \code{ward.D2}, \code{ward.D}, \code{single}, \code{complete} or
+#'        \code{average} (as in \code{stats::hclust}).
 #' @param order If specified, assume the data will be re-ordered by this order.
 #' @param members Optionally, the number of members for each row/column of the distances (by default, one each).
 #' @return A clustering object (as created by \code{hclust}).
@@ -551,91 +555,11 @@ permute_merge <- function(merge, new_of_old) {
 #' clusters <- slanter::oclust(dist(mtcars), order=1:dim(mtcars)[1])
 #' clusters$order
 oclust <- function(distances, method='ward.D2', order=NULL, members=NULL) {
-
-    distances <- as.matrix(distances)
-    stopifnot(dim(distances)[1] == dim(distances)[2])
-    entities_count <- dim(distances)[1]
-
-    if (method == 'ward.D2') {
-        distances <- distances * distances
-        sqrt_height <- TRUE
-    } else {
-        stopifnot(method %in% c('ward.D', 'ward.D2'))
-        sqrt_height <- FALSE
+    if (is.null(order)) {
+        order <- 1:dim(as.matrix(distances))[1]
     }
-
-    if (!is.null(order)) {
-        stopifnot(length(order) == entities_count)
-        distances <- distances[order, order]
-    }
-
-    diag(distances) <- Inf
-
-    merge <- matrix(0, nrow=entities_count - 1, ncol=2)
-    height <- rep(0, entities_count - 1)
-    merged_height <- rep(0, entities_count)
-    groups <- -(1:entities_count)
-    if (is.null(members)) {
-        members <- rep(1, entities_count)
-    }
-
-    for (merge_index in 1:(entities_count - 1)) {
-        adjacent_distances <- pracma::Diag(distances, 1)
-
-        low_index <- which.min(adjacent_distances)
-        high_index <- low_index + 1
-
-        grouped_indices <- groups[c(low_index, high_index)]
-
-        merged_indices <- which(groups %in% grouped_indices)
-
-        groups[merged_indices] <- merge_index
-
-        merge[merge_index,] <- grouped_indices
-
-        merge_height <- adjacent_distances[low_index]
-        if (sqrt_height) {
-            merge_height <- sqrt(merge_height)
-        }
-        # The order may force a merge closer than one of its children, so it is raised to their height.
-        height[merge_index] <- max(merged_height[merged_indices], merge_height)
-
-        merged_height[merged_indices] <- height[merge_index]
-
-        a_index <- merged_indices[1]
-        b_index <- merged_indices[length(merged_indices)]
-
-        a_members <- members[a_index]
-        b_members <- members[b_index]
-
-        members[merged_indices] <- a_members + b_members
-
-        a_b_distance_value <- distances[a_index, b_index]  # d(a, b)
-        a_b_distance_scaled <- members * a_b_distance_value  # |C| * d(a, b)
-
-        a_c_distance_slice <- distances[a_index, ] # d(a, c)
-        a_c_scale <- rep(a_members, entities_count) + members # |A| + |C|
-        a_c_distance_scaled <- a_c_distance_slice * a_c_scale # (|A| + |C|) * d(a, c)
-
-        b_c_distance_slice <- distances[b_index, ] # d(b, c)
-        b_c_scale <- rep(b_members, entities_count) + members # |B| + |C|
-        b_c_distance_scaled <- b_c_distance_slice * b_c_scale # (|B| + |C|) * d(b, c)
-
-        a_b_c_scale <- members + a_members + b_members  # |A| + |B| + |C|
-
-        # Ward: ( (|A| + |C|) * d(a,c) + (|B| + |C|) * d(b, c) - |C| * d(a, b) ) / ( |A| + |B| + |C| )
-        merged_distance <-
-            (a_c_distance_scaled + b_c_distance_scaled - a_b_distance_scaled) / a_b_c_scale
-
-        distances[,merged_indices] <- merged_distance
-        distances[merged_indices,] <- rep(merged_distance, each=length(merged_indices))
-    }
-
-    hclust <- list(merge=merge, height=height)
-
-    hclust$method <- 'oclust'
-    hclust$order <- 1:entities_count
-    class(hclust) <- 'hclust'
-
-    return (hclust)
+    clusters <- pre_ordered_hclust(ehclust(distances, method=method, order=order, members=members))
+    clusters$method <- 'oclust'
+    clusters$call <- match.call()
+    return (clusters)
 }

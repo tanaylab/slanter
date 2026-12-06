@@ -7,9 +7,10 @@
 oclust(distances, method = "ward.D2", order = NULL, members = NULL)
 }
 \arguments{
-\item{distances}{A distances object (as created by \code{stats::dist}).}
+\item{distances}{A distances object (as created by \code{stats::dist}), or a symmetric square matrix.}
 
-\item{method}{The clustering method to use (only \code{ward.D} and \code{ward.D2} are supported).}
+\item{method}{The clustering method to use: \code{ward.D2}, \code{ward.D}, \code{single}, \code{complete} or
+\code{average} (as in \code{stats::hclust}).}
 
 \item{order}{If specified, assume the data will be re-ordered by this order.}
 
@@ -28,13 +29,13 @@ If an \code{order} is specified, assumes that the data will be re-ordered by thi
 the indices in the returned \code{hclust} object will refer to the post-reorder data locations,
 **not** to the current data locations.
 
-Currently, the only methods supported are \code{ward.D} and \code{ward.D2}.
+This is \code{ehclust} with an \code{order}, with the entries renumbered by their positions in this order.
 
 This can be applied to the results of \code{slanted_reorder}, to give a "plausible"
 clustering for the data.
 
-The height of each merge is the distance between its two sub-trees. If this is lower than the height
-of one of them, it is raised to that height.
+The height of each merge is the distance between its two sub-trees. If this is lower than the height of one of
+them, it is raised to that height.
 }
 \examples{
 clusters <- slanter::oclust(dist(mtcars), order=1:dim(mtcars)[1])
