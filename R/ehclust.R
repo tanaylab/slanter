@@ -20,7 +20,7 @@
 #' them, it is raised to that height. A negative height is raised to zero.
 #'
 #' The \code{branch_order} chooses which branch of each merge is on the left. This does not change the tree, but it
-#' may break the specified \code{order}, or the order of numbered groups.
+#' may break the specified \code{order}. Numbered groups and subgroups stay in the order of their numbers.
 #'
 #' @param distances A distances object (as created by \code{stats::dist}), or a symmetric square matrix.
 #' @param method The clustering method to use: \code{ward.D2}, \code{ward.D}, \code{single}, \code{complete} or
@@ -123,6 +123,20 @@ ehclust <- function(distances, method='ward.D2', order=NULL, groups=NULL, subgro
         clusters$merge <- gruvaeus_wainer_merge(r_merge(clusters$merge), distances)
     } else if (!is.null(branch_order)) {
         clusters$merge <- positions_merge(clusters$merge, branch_order)
+    }
+
+    # Ordering the branches may flip a whole sub-tree, which undoes the order of a numbered level. This restores it by
+    # sorting the leaves by their levels and their current positions.
+    if (is.numeric(groups) || is.numeric(subgroups)) {
+        positions <- Matrix::invPerm(leaves_order(clusters$merge))
+        groups_key <- level_sort_key(groups, positions)
+        if (is.character(subgroups)) {
+            subgroups_key <- level_sort_key(as.character(subgroup_index_per_entry(groups, subgroups)), positions)
+        } else {
+            subgroups_key <- level_sort_key(subgroups, positions)
+        }
+        restored_order <- order(groups_key, subgroups_key, positions)
+        clusters$merge <- positions_merge(clusters$merge, Matrix::invPerm(restored_order))
     }
     clusters$order <- leaves_order(clusters$merge)
 
@@ -305,13 +319,23 @@ ordered_group_clustering <- function(trees, group_index) {
     }
 }
 
-# Cluster within each subgroup, then combine the subgroups of each group, leaving one tree per group, whose group is
-# the index of the group. Named subgroups are combined by the clustering, numbered ones in the order of their numbers.
-collapse_subgroups <- function(trees, groups, subgroups) {
-    group_index_per_entry <- level_index_per_entry(groups)
-    groups_count <- max(group_index_per_entry)
+# The key to sort each leaf by, to restore the order of a level after the branches were ordered. A numbered level is
+# sorted by its numbers. A named level is sorted by the first position of each of its values, which leaves it where
+# the clustering placed it. A missing level isn't sorted.
+level_sort_key <- function(level, positions) {
+    if (is.null(level)) {
+        return (rep(0, length(positions)))
+    } else if (is.numeric(level)) {
+        return (level)
+    } else {
+        return (stats::ave(positions, level, FUN=min))
+    }
+}
 
-    # A subgroup is identified by its (group, subgroup) pair, indexed in the order of first appearance.
+# The dense 1-based index of the subgroup of each entry. A subgroup is identified by its (group, subgroup) pair, so the
+# same subgroup in two groups is two different subgroups. The subgroups are indexed in the order of first appearance.
+subgroup_index_per_entry <- function(groups, subgroups) {
+    group_index_per_entry <- level_index_per_entry(groups)
     pairs_order <- order(group_index_per_entry, subgroups)
     sorted_groups <- group_index_per_entry[pairs_order]
     sorted_subgroups <- subgroups[pairs_order]
@@ -320,7 +344,16 @@ collapse_subgroups <- function(trees, groups, subgroups) {
                      | sorted_subgroups[-1] != sorted_subgroups[-entities_count])
     sorted_pair_index_per_entry <- rep(0, entities_count)
     sorted_pair_index_per_entry[pairs_order] <- cumsum(is_new_pair)
-    subgroup_index_per_entry <- match(sorted_pair_index_per_entry, unique(sorted_pair_index_per_entry))
+    return (match(sorted_pair_index_per_entry, unique(sorted_pair_index_per_entry)))
+}
+
+# Cluster within each subgroup, then combine the subgroups of each group, leaving one tree per group, whose group is
+# the index of the group. Named subgroups are combined by the clustering, numbered ones in the order of their numbers.
+collapse_subgroups <- function(trees, groups, subgroups) {
+    group_index_per_entry <- level_index_per_entry(groups)
+    groups_count <- max(group_index_per_entry)
+
+    subgroup_index_per_entry <- subgroup_index_per_entry(groups, subgroups)
     subgroups_count <- max(subgroup_index_per_entry)
 
     first_entry_per_subgroup <- match(1:subgroups_count, subgroup_index_per_entry)

@@ -186,3 +186,34 @@ test_that("ehclust ordering the branches may break the given order", {
     clusters <- ehclust(dist(mtcars[1:10, ]), order=order, branch_order='r')
     expect_false(identical(clusters$order, order))
 })
+
+test_that("ehclust restores numbered levels the same as Julia", {
+    clusters <- ehclust_points(c(2.0, 5.0, 6.6, 4.7, 9.9, 3.9, 7.4, 9.8, 9.9, 3.3, 2.1, 9.3), method='ward.D',
+                               groups=c('c', 'a', 'a', 'a', 'a', 'c'), subgroups=c(1, 2, 1, 1, 3, 1), branch_order='r')
+    expect_equal(clusters$order, c(1, 6, 3, 4, 2, 5))
+
+    clusters <- ehclust_points(c(0.2, 3.2, 9.4, 9.1, 8.3, 8.3, 7.6, 7.8, 6.4, 1.5, 6.7, 6.7, 4.0, 7.6), method='single',
+                               groups=c(10, 10, 10, 3, 10, 7, 3), subgroups=c('x', 'x', 'x', 'x', 'x', 'y', 'y'),
+                               branch_order='gruvaeus_wainer')
+    expect_equal(clusters$order, c(7, 4, 6, 3, 5, 2, 1))
+
+    clusters <- ehclust_points(c(5.1, 8.7, 3.7, 6.8, 8.4, 9.1, 1.4, 5.9, 4.0, 2.0, 1.7, 3.9, 0.6, 9.2, 4.0, 9.6),
+                               method='complete', groups=c(3, 7, 7, 3, 7, 3, 7, 10),
+                               subgroups=c(3, 3, 3, 3, 3, 3, 2, 1),
+                               branch_order=c(0.02631882437395694, 0.41238188797462194, 0.12603850658647597,
+                                              0.43448396159674774, 0.7467471493114546, 0.6004784868687039,
+                                              0.5088733065286641, 0.2250378337407808))
+    expect_equal(clusters$order, c(1, 4, 6, 7, 3, 2, 5, 8))
+})
+
+test_that("ehclust keeps numbered levels in order when ordering the branches", {
+    groups <- mtcars$cyl
+    subgroups <- mtcars$gear
+    for (branch_order in list('r', 'gruvaeus_wainer', rev(1:dim(mtcars)[1]))) {
+        clusters <- ehclust(dist(mtcars), groups=groups, subgroups=subgroups, branch_order=branch_order)
+        expect_false(is.unsorted(groups[clusters$order]))
+        for (group in unique(groups)) {
+            expect_false(is.unsorted(subgroups[clusters$order][groups[clusters$order] == group]))
+        }
+    }
+})

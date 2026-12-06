@@ -61,7 +61,7 @@ The height of each merge is the distance between its two sub-trees. If this is l
 them, it is raised to that height. A negative height is raised to zero.
 
 The \code{branch_order} chooses which branch of each merge is on the left. This does not change the tree, but it
-may break the specified \code{order}, or the order of numbered groups.
+may break the specified \code{order}. Numbered groups and subgroups stay in the order of their numbers.
 }
 \examples{
 clusters <- slanter::ehclust(dist(mtcars), groups=mtcars$cyl)
