@@ -117,6 +117,7 @@ There are four options for controlling clustering:
 * Specify an explicit clustering (e.g., \code{cluster_rows=hclust(...)}). In this case,
   \code{sheatmap} will again merely reorder the tree but will not modify it.
 
+* Disable clustering altogether (e.g., \code{cluster_rows=FALSE}).
 
 In addition, you can give this function any of the \code{pheatmap} flags, and it will just pass
 them on. This allows full control over the diagram's features.

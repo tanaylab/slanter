@@ -246,7 +246,7 @@ slanted_reorder <- function(data, order_data=NULL, order_rows=TRUE, order_cols=T
 #' * Specify an explicit clustering (e.g., \code{cluster_rows=hclust(...)}). In this case,
 #'   \code{sheatmap} will again merely reorder the tree but will not modify it.
 #'
-#" * Disable clustering altogether (e.g., \code{cluster_rows=FALSE}).
+#' * Disable clustering altogether (e.g., \code{cluster_rows=FALSE}).
 #'
 #' In addition, you can give this function any of the \code{pheatmap} flags, and it will just pass
 #' them on. This allows full control over the diagram's features.
@@ -321,39 +321,39 @@ sheatmap <- function(data, ...,
     }
     stopifnot(all(dim(order_data) == dim(data)))
 
-    if (class(same_order) != 'logical') {
+    if (!is.logical(same_order)) {
         stopifnot(same_order %in% c('row', 'column'))
         stopifnot(dim(data)[1] == dim(data)[2])
     }
 
-    compute_same_order <- class(same_order) == 'logical' && same_order
+    compute_same_order <- is.logical(same_order) && same_order
 
     ideal_orders <-
         slanted_orders(order_data, order_rows=order_rows, order_cols=order_cols,
                        squared_order=squared_order, same_order=compute_same_order,
                        discount_outliers=discount_outliers)
 
-    if (same_order == 'col') {
-        ideal_orders$row <- ideal_orders$col
+    if (same_order == 'column') {
+        ideal_orders$rows <- ideal_orders$cols
     }
     if (same_order == 'row') {
-        ideal_orders$col <- ideal_orders$row
+        ideal_orders$cols <- ideal_orders$rows
     }
 
     if (!is.null(patch_cols_order)) {
-        ideal_orders$col <- patch_cols_order(ideal_orders$col)
+        ideal_orders$cols <- patch_cols_order(ideal_orders$cols)
     }
 
     if (!is.null(patch_rows_order)) {
-        ideal_orders$row <- patch_rows_order(ideal_orders$row)
+        ideal_orders$rows <- patch_rows_order(ideal_orders$rows)
     }
 
     rows_order <- NULL
 
-    if (class(cluster_rows) == 'logical' && cluster_rows) {
+    if (is.logical(cluster_rows) && cluster_rows) {
         rows_distances <- stats::dist(data, method=clustering_distance_rows)
         if (oclust_rows) {
-            rows_order <- ideal_orders$row
+            rows_order <- ideal_orders$rows
             cluster_rows <- oclust(rows_distances, order=rows_order, method=clustering_method)
         } else {
             cluster_rows <- stats::hclust(rows_distances, method=clustering_method)
@@ -361,21 +361,21 @@ sheatmap <- function(data, ...,
     }
 
     if (is.null(rows_order)) {
-        if (class(cluster_rows) == 'hclust') {
+        if (inherits(cluster_rows, 'hclust')) {
             cluster_rows <- reorder_hclust(cluster_rows, ideal_orders$rows)
             rows_order <- cluster_rows$order
             cluster_rows <- pre_ordered_hclust(cluster_rows)
         } else {
-            rows_order <- ideal_orders$row
+            rows_order <- ideal_orders$rows
         }
     }
 
     cols_order <- NULL
 
-    if (class(cluster_cols) == 'logical' && cluster_cols) {
+    if (is.logical(cluster_cols) && cluster_cols) {
         cols_distances <- stats::dist(t(data), method=clustering_distance_cols)
         if (oclust_cols) {
-            cols_order <- ideal_orders$col
+            cols_order <- ideal_orders$cols
             cluster_cols <- oclust(cols_distances, order=cols_order, method=clustering_method)
         } else {
             cluster_cols <- stats::hclust(cols_distances, method=clustering_method)
@@ -383,12 +383,12 @@ sheatmap <- function(data, ...,
     }
 
     if (is.null(cols_order)) {
-        if (class(cluster_cols) == 'hclust') {
+        if (inherits(cluster_cols, 'hclust')) {
             cluster_cols <- reorder_hclust(cluster_cols, ideal_orders$cols)
             cols_order <- cluster_cols$order
             cluster_cols <- pre_ordered_hclust(cluster_cols)
         } else {
-            cols_order <- ideal_orders$col
+            cols_order <- ideal_orders$cols
         }
     }
 
@@ -531,7 +531,7 @@ permute_merge <- function(merge, new_of_old) {
 #' the indices in the returned \code{hclust} object will refer to the post-reorder data locations,
 #' **not** to the current data locations.
 #'
-#" Currently, the only methods supported are \code{ward.D} and \code{ward.D2}.
+#' Currently, the only methods supported are \code{ward.D} and \code{ward.D2}.
 #'
 #' This can be applied to the results of \code{slanted_reorder}, to give a "plausible"
 #' clustering for the data.
