@@ -248,6 +248,15 @@ slanted_reorder <- function(data, order_data=NULL, order_rows=TRUE, order_cols=T
 #'
 #' * Disable clustering altogether (e.g., \code{cluster_rows=FALSE}).
 #'
+#' You can also group the rows and/or columns (e.g., \code{groups_rows}), and further group the entries of each group
+#' into subgroups (e.g., \code{subgroups_rows}). Each of these is either a vector with an entry per row (or column),
+#' or the name of a column of \code{annotation_row} (or \code{annotation_col}). The entries of each group, and of
+#' each subgroup, are kept together. Groups given as strings are placed by the clustering. Groups given as numbers are
+#' placed in the order of these numbers, and a factor in the order of its levels. Subgroups are placed the same way
+#' within their group. Inside these constraints, the order is as close as possible to the slanted order. When
+#' clustering grouped entries, this uses \code{ehclust}, so it requires \code{oclust} (e.g., \code{oclust_rows}).
+#' Groups can't be combined with \code{same_order}.
+#'
 #' In addition, you can give this function any of the \code{pheatmap} flags, and it will just pass
 #' them on. This allows full control over the diagram's features.
 #'
@@ -281,6 +290,12 @@ slanted_reorder <- function(data, order_data=NULL, order_rows=TRUE, order_cols=T
 #'        \code{euclidian}).
 #' @param clustering_distance_rows The default method for computing row distances (by default,
 #'        \code{euclidian}).
+#' @param groups_rows Optional groups of the rows: a vector, or the name of a column of \code{annotation_row}.
+#' @param groups_cols Optional groups of the columns: a vector, or the name of a column of \code{annotation_col}.
+#' @param subgroups_rows Optional subgroups of the rows in their groups: a vector, or the name of a column of
+#'        \code{annotation_row}. This requires \code{groups_rows}.
+#' @param subgroups_cols Optional subgroups of the columns in their groups: a vector, or the name of a column of
+#'        \code{annotation_col}. This requires \code{groups_cols}.
 #' @param clustering_method The default method to use for hierarchical clustering (by default,
 #'        \code{ward.D2} and *not* \code{complete}).
 #' @param clustering_callback Is not supported.
@@ -292,6 +307,7 @@ slanted_reorder <- function(data, order_data=NULL, order_rows=TRUE, order_cols=T
 #' @examples
 #' slanter::sheatmap(cor(t(mtcars)))
 #' slanter::sheatmap(cor(t(mtcars)), oclust_rows=FALSE, oclust_cols=FALSE)
+#' slanter::sheatmap(cor(t(mtcars)), groups_rows=mtcars$cyl, groups_cols=mtcars$cyl)
 #' pheatmap::pheatmap(cor(t(mtcars)))
 sheatmap <- function(data, ...,
                      order_data=NULL,
@@ -310,6 +326,10 @@ sheatmap <- function(data, ...,
                      oclust_cols=TRUE,
                      clustering_distance_rows='euclidian',
                      clustering_distance_cols='euclidian',
+                     groups_rows=NULL,
+                     groups_cols=NULL,
+                     subgroups_rows=NULL,
+                     subgroups_cols=NULL,
                      clustering_method='ward.D2',
                      clustering_callback=NA) {
     stopifnot(is.na(clustering_callback))  # Not implemented.
@@ -323,6 +343,14 @@ sheatmap <- function(data, ...,
         stopifnot(same_order %in% c('row', 'column'))
         stopifnot(dim(data)[1] == dim(data)[2])
     }
+
+    groups_rows <- axis_level(groups_rows, annotation_row, dim(data)[1])
+    groups_cols <- axis_level(groups_cols, annotation_col, dim(data)[2])
+    subgroups_rows <- axis_level(subgroups_rows, annotation_row, dim(data)[1])
+    subgroups_cols <- axis_level(subgroups_cols, annotation_col, dim(data)[2])
+    stopifnot(is.null(subgroups_rows) || !is.null(groups_rows))
+    stopifnot(is.null(subgroups_cols) || !is.null(groups_cols))
+    stopifnot(isFALSE(same_order) || (is.null(groups_rows) && is.null(groups_cols)))
 
     compute_same_order <- is.logical(same_order) && same_order
 
@@ -350,7 +378,14 @@ sheatmap <- function(data, ...,
 
     if (is.logical(cluster_rows) && cluster_rows) {
         rows_distances <- stats::dist(data, method=clustering_distance_rows)
-        if (oclust_rows) {
+        if (!is.null(groups_rows)) {
+            stopifnot(oclust_rows)
+            cluster_rows <- ehclust(rows_distances, method=clustering_method, groups=groups_rows,
+                                    subgroups=subgroups_rows,
+                                    branch_order=target_ranks(ideal_orders$rows, groups_rows, subgroups_rows))
+            rows_order <- cluster_rows$order
+            cluster_rows <- pre_ordered_hclust(cluster_rows)
+        } else if (oclust_rows) {
             rows_order <- ideal_orders$rows
             cluster_rows <- oclust(rows_distances, order=rows_order, method=clustering_method)
         } else {
@@ -360,9 +395,12 @@ sheatmap <- function(data, ...,
 
     if (is.null(rows_order)) {
         if (inherits(cluster_rows, 'hclust')) {
+            stopifnot(is.null(groups_rows))
             cluster_rows <- reorder_hclust(cluster_rows, ideal_orders$rows)
             rows_order <- cluster_rows$order
             cluster_rows <- pre_ordered_hclust(cluster_rows)
+        } else if (!is.null(groups_rows)) {
+            rows_order <- grouped_order(groups_rows, subgroups_rows, Matrix::invPerm(ideal_orders$rows))
         } else {
             rows_order <- ideal_orders$rows
         }
@@ -372,7 +410,14 @@ sheatmap <- function(data, ...,
 
     if (is.logical(cluster_cols) && cluster_cols) {
         cols_distances <- stats::dist(t(data), method=clustering_distance_cols)
-        if (oclust_cols) {
+        if (!is.null(groups_cols)) {
+            stopifnot(oclust_cols)
+            cluster_cols <- ehclust(cols_distances, method=clustering_method, groups=groups_cols,
+                                    subgroups=subgroups_cols,
+                                    branch_order=target_ranks(ideal_orders$cols, groups_cols, subgroups_cols))
+            cols_order <- cluster_cols$order
+            cluster_cols <- pre_ordered_hclust(cluster_cols)
+        } else if (oclust_cols) {
             cols_order <- ideal_orders$cols
             cluster_cols <- oclust(cols_distances, order=cols_order, method=clustering_method)
         } else {
@@ -382,9 +427,12 @@ sheatmap <- function(data, ...,
 
     if (is.null(cols_order)) {
         if (inherits(cluster_cols, 'hclust')) {
+            stopifnot(is.null(groups_cols))
             cluster_cols <- reorder_hclust(cluster_cols, ideal_orders$cols)
             cols_order <- cluster_cols$order
             cluster_cols <- pre_ordered_hclust(cluster_cols)
+        } else if (!is.null(groups_cols)) {
+            cols_order <- grouped_order(groups_cols, subgroups_cols, Matrix::invPerm(ideal_orders$cols))
         } else {
             cols_order <- ideal_orders$cols
         }
@@ -401,6 +449,25 @@ sheatmap <- function(data, ...,
 
     return (pheatmap::pheatmap(data, annotation_row=annotation_row, annotation_col=annotation_col,
                                cluster_rows=cluster_rows, cluster_cols=cluster_cols, ...))
+}
+
+# The level (groups or subgroups) of the entries of an axis, given either as a vector or as the name of a column of
+# the annotation frame of the axis.
+axis_level <- function(level, annotation, entities_count) {
+    if (is.character(level) && length(level) == 1 && !is.null(annotation) && level %in% colnames(annotation)) {
+        level <- annotation[[level]]
+    }
+    return (level_of_entries(level, entities_count))
+}
+
+# The ideal position of each entry: its rank in the target order inside the block of its numbered levels. The ranks
+# order the branches inside each block toward the target order.
+target_ranks <- function(target_order, groups, subgroups) {
+    entities_count <- length(target_order)
+    groups_key <- if (is.numeric(groups)) groups else rep(0, entities_count)
+    subgroups_key <- if (is.numeric(subgroups)) subgroups else rep(0, entities_count)
+    entities_order <- target_order[order(groups_key[target_order], subgroups_key[target_order])]
+    return (Matrix::invPerm(entities_order))
 }
 
 #' Reorder the rows of a frame.

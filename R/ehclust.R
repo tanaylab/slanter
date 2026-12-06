@@ -129,13 +129,7 @@ ehclust <- function(distances, method='ward.D2', order=NULL, groups=NULL, subgro
     # sorting the leaves by their levels and their current positions.
     if (is.numeric(groups) || is.numeric(subgroups)) {
         positions <- Matrix::invPerm(leaves_order(clusters$merge))
-        groups_key <- level_sort_key(groups, positions)
-        if (is.character(subgroups)) {
-            subgroups_key <- level_sort_key(as.character(subgroup_index_per_entry(groups, subgroups)), positions)
-        } else {
-            subgroups_key <- level_sort_key(subgroups, positions)
-        }
-        restored_order <- order(groups_key, subgroups_key, positions)
+        restored_order <- grouped_order(groups, subgroups, positions)
         clusters$merge <- positions_merge(clusters$merge, Matrix::invPerm(restored_order))
     }
     clusters$order <- leaves_order(clusters$merge)
@@ -319,7 +313,19 @@ ordered_group_clustering <- function(trees, group_index) {
     }
 }
 
-# The key to sort each leaf by, to restore the order of a level after the branches were ordered. A numbered level is
+# The order of the entries by their groups, then by their subgroups, then by their positions. Numbered levels are
+# sorted by their numbers. Named levels stay where the positions place them.
+grouped_order <- function(groups, subgroups, positions) {
+    groups_key <- level_sort_key(groups, positions)
+    if (is.character(subgroups)) {
+        subgroups_key <- level_sort_key(as.character(subgroup_index_per_entry(groups, subgroups)), positions)
+    } else {
+        subgroups_key <- level_sort_key(subgroups, positions)
+    }
+    return (order(groups_key, subgroups_key, positions))
+}
+
+# The key to sort each entry by, to restore the order of a level after the branches were ordered. A numbered level is
 # sorted by its numbers. A named level is sorted by the first position of each of its values, which leaves it where
 # the clustering placed it. A missing level isn't sorted.
 level_sort_key <- function(level, positions) {

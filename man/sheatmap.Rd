@@ -23,6 +23,10 @@ sheatmap(
   oclust_cols = TRUE,
   clustering_distance_rows = "euclidian",
   clustering_distance_cols = "euclidian",
+  groups_rows = NULL,
+  groups_cols = NULL,
+  subgroups_rows = NULL,
+  subgroups_cols = NULL,
   clustering_method = "ward.D2",
   clustering_callback = NA
 )
@@ -74,6 +78,16 @@ clustering them).}
 \item{clustering_distance_cols}{The default method for computing column distances (by default,
 \code{euclidian}).}
 
+\item{groups_rows}{Optional groups of the rows: a vector, or the name of a column of \code{annotation_row}.}
+
+\item{groups_cols}{Optional groups of the columns: a vector, or the name of a column of \code{annotation_col}.}
+
+\item{subgroups_rows}{Optional subgroups of the rows in their groups: a vector, or the name of a column of
+\code{annotation_row}. This requires \code{groups_rows}.}
+
+\item{subgroups_cols}{Optional subgroups of the columns in their groups: a vector, or the name of a column of
+\code{annotation_col}. This requires \code{groups_cols}.}
+
 \item{clustering_method}{The default method to use for hierarchical clustering (by default,
 \code{ward.D2} and *not* \code{complete}).}
 
@@ -119,6 +133,15 @@ There are four options for controlling clustering:
 
 * Disable clustering altogether (e.g., \code{cluster_rows=FALSE}).
 
+You can also group the rows and/or columns (e.g., \code{groups_rows}), and further group the entries of each group
+into subgroups (e.g., \code{subgroups_rows}). Each of these is either a vector with an entry per row (or column),
+or the name of a column of \code{annotation_row} (or \code{annotation_col}). The entries of each group, and of
+each subgroup, are kept together. Groups given as strings are placed by the clustering. Groups given as numbers are
+placed in the order of these numbers, and a factor in the order of its levels. Subgroups are placed the same way
+within their group. Inside these constraints, the order is as close as possible to the slanted order. When
+clustering grouped entries, this uses \code{ehclust}, so it requires \code{oclust} (e.g., \code{oclust_rows}).
+Groups can't be combined with \code{same_order}.
+
 In addition, you can give this function any of the \code{pheatmap} flags, and it will just pass
 them on. This allows full control over the diagram's features.
 
@@ -128,5 +151,6 @@ Note that \code{clustering_callback} is not supported. In addition, the default
 \examples{
 slanter::sheatmap(cor(t(mtcars)))
 slanter::sheatmap(cor(t(mtcars)), oclust_rows=FALSE, oclust_cols=FALSE)
+slanter::sheatmap(cor(t(mtcars)), groups_rows=mtcars$cyl, groups_cols=mtcars$cyl)
 pheatmap::pheatmap(cor(t(mtcars)))
 }
