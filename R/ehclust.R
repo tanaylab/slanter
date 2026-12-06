@@ -19,6 +19,9 @@
 #' The height of each merge is the distance between its two sub-trees. If this is lower than the height of one of
 #' them, it is raised to that height. A negative height is raised to zero.
 #'
+#' The \code{branch_order} chooses which branch of each merge is on the left. This does not change the tree, but it
+#' may break the specified \code{order}, or the order of numbered groups.
+#'
 #' @param distances A distances object (as created by \code{stats::dist}), or a symmetric square matrix.
 #' @param method The clustering method to use: \code{ward.D2}, \code{ward.D}, \code{single}, \code{complete} or
 #'        \code{average} (as in \code{stats::hclust}).
@@ -26,6 +29,12 @@
 #' @param groups If specified, the group of each entry (strings, numbers or a factor).
 #' @param subgroups If specified, the subgroup of each entry in its group (strings, numbers or a factor).
 #'        This requires \code{groups}.
+#' @param branch_order If specified, how to order the branches of the tree: \code{'r'} the way
+#'        \code{stats::hclust} does, \code{'gruvaeus_wainer'} to place the nearest end leaves of the two branches of
+#'        each merge next to each other (starting from the \code{'r'} order), or a vector of the ideal position of
+#'        each entry, to place the branch with the lower mean position on the left. By default, this is \code{'r'},
+#'        unless an \code{order} or numbered groups are specified, in which case the branches stay in the order the
+#'        tree was built in.
 #' @param members Optionally, the number of members for each entry (by default, one each).
 #' @return A clustering object (as created by \code{stats::hclust}).
 #'
@@ -34,7 +43,11 @@
 #' @examples
 #' clusters <- slanter::ehclust(dist(mtcars), groups=mtcars$cyl)
 #' mtcars$cyl[clusters$order]
-ehclust <- function(distances, method='ward.D2', order=NULL, groups=NULL, subgroups=NULL, members=NULL) {
+#'
+#' clusters <- slanter::ehclust(dist(mtcars), branch_order='gruvaeus_wainer')
+#' rownames(mtcars)[clusters$order]
+ehclust <- function(distances, method='ward.D2', order=NULL, groups=NULL, subgroups=NULL, branch_order=NULL,
+                    members=NULL) {
     stopifnot(method %in% c('ward.D2', 'ward.D', 'single', 'complete', 'average'))
 
     dist_method <- attr(distances, 'method')
@@ -59,14 +72,25 @@ ehclust <- function(distances, method='ward.D2', order=NULL, groups=NULL, subgro
     groups <- level_of_entries(groups, entities_count)
     subgroups <- level_of_entries(subgroups, entities_count)
 
+    if (is.null(branch_order) && is.null(order) && !is.numeric(groups)) {
+        branch_order <- 'r'
+    }
+    if (is.character(branch_order)) {
+        stopifnot(length(branch_order) == 1)
+        stopifnot(branch_order %in% c('r', 'gruvaeus_wainer'))
+    } else if (!is.null(branch_order)) {
+        stopifnot(is.numeric(branch_order))
+        stopifnot(length(branch_order) == entities_count)
+    }
+
     if (is.null(order) && is.null(groups)) {
         clusters <- stats::hclust(stats::as.dist(distances), method=method, members=members)
     } else {
         if (method == 'ward.D2') {
-            distances <- distances * distances
+            trees <- new_trees(distances * distances, members, method)
+        } else {
+            trees <- new_trees(distances, members, method)
         }
-
-        trees <- new_trees(distances, members, method)
 
         if (!is.null(order)) {
             trees$position <- Matrix::invPerm(order)
@@ -92,6 +116,15 @@ ehclust <- function(distances, method='ward.D2', order=NULL, groups=NULL, subgro
 
         clusters <- hclust_of_trees(trees, method, rownames(distances))
     }
+
+    if (identical(branch_order, 'r')) {
+        clusters$merge <- r_merge(clusters$merge)
+    } else if (identical(branch_order, 'gruvaeus_wainer')) {
+        clusters$merge <- gruvaeus_wainer_merge(r_merge(clusters$merge), distances)
+    } else if (!is.null(branch_order)) {
+        clusters$merge <- positions_merge(clusters$merge, branch_order)
+    }
+    clusters$order <- leaves_order(clusters$merge)
 
     clusters$call <- match.call()
     clusters$dist.method <- dist_method
@@ -313,8 +346,7 @@ collapse_subgroups <- function(trees, groups, subgroups) {
     }
 }
 
-# Convert the merges of the trees to an hclust object, with the merges sorted by their heights. The order of
-# the leaves follows the tree, with the left branch of each merge first.
+# Convert the merges of the trees to an hclust object, with the merges sorted by their heights.
 hclust_of_trees <- function(trees, method, labels) {
     merges_order <- order(trees$height)
     new_of_old <- Matrix::invPerm(merges_order)
@@ -327,21 +359,135 @@ hclust_of_trees <- function(trees, method, labels) {
         height <- sqrt(height)
     }
 
-    merges_count <- dim(merge)[1]
-    leaves_of_merge <- array(list(), merges_count)
-    for (merge_index in 1:merges_count) {
-        leaves <- c()
-        for (node in merge[merge_index, ]) {
-            if (node < 0) {
-                leaves <- c(leaves, -node)
-            } else {
-                leaves <- c(leaves, leaves_of_merge[[node]])
-            }
-        }
-        leaves_of_merge[[merge_index]] <- leaves
-    }
-
-    clusters <- list(merge=merge, height=height, order=leaves_of_merge[[merges_count]], labels=labels, method=method)
+    clusters <- list(merge=merge, height=height, labels=labels, method=method)
     class(clusters) <- 'hclust'
     return (clusters)
+}
+
+# The order of the leaves of a tree, with the left branch of each merge first.
+leaves_order <- function(merge) {
+    merges_count <- dim(merge)[1]
+    order <- rep(0L, merges_count + 1)
+    leaves_count <- 0
+    stack <- merges_count
+    while (length(stack) > 0) {
+        node <- stack[length(stack)]
+        stack <- stack[-length(stack)]
+        if (node < 0) {
+            leaves_count <- leaves_count + 1
+            order[leaves_count] <- -node
+        } else {
+            stack <- c(stack, merge[node, 2], merge[node, 1])
+        }
+    }
+    return (order)
+}
+
+# Orient each merge the way stats::hclust does: a leaf before a merge, the lower of two leaves first, and the earlier
+# of two merges first.
+r_merge <- function(merge) {
+    left <- merge[, 1]
+    right <- merge[, 2]
+    is_r_ordered <- (left < 0 & right < 0 & left > right) | (left > 0 & right > 0 & left < right) |
+        (left < 0 & right > 0)
+    merge[!is_r_ordered, ] <- merge[!is_r_ordered, c(2, 1)]
+    return (merge)
+}
+
+# Orient each merge so that the branch with the higher mean position of its leaves is not on the left.
+positions_merge <- function(merge, positions) {
+    merges_count <- dim(merge)[1]
+    positions_sum_per_merge <- rep(0, merges_count)
+    leaves_count_per_merge <- rep(0, merges_count)
+    for (merge_index in 1:merges_count) {
+        positions_sums <- c(0, 0)
+        leaves_counts <- c(0, 0)
+        for (side in 1:2) {
+            node <- merge[merge_index, side]
+            if (node < 0) {
+                positions_sums[side] <- positions[-node]
+                leaves_counts[side] <- 1
+            } else {
+                positions_sums[side] <- positions_sum_per_merge[node]
+                leaves_counts[side] <- leaves_count_per_merge[node]
+            }
+        }
+        if (positions_sums[1] / leaves_counts[1] > positions_sums[2] / leaves_counts[2]) {
+            merge[merge_index, ] <- merge[merge_index, c(2, 1)]
+        }
+        positions_sum_per_merge[merge_index] <- sum(positions_sums)
+        leaves_count_per_merge[merge_index] <- sum(leaves_counts)
+    }
+    return (merge)
+}
+
+# Orient each merge by the Gruvaeus and Wainer method. Each merge places the nearest end leaves of its two branches
+# next to each other, flipping either branch or both. Of equally near choices, the first wins, in this order: keeping
+# both branches, flipping the left one, flipping the right one, and flipping both.
+gruvaeus_wainer_merge <- function(merge, distances) {
+    merges_count <- dim(merge)[1]
+    first_leaf_per_merge <- rep(0, merges_count)
+    last_leaf_per_merge <- rep(0, merges_count)
+    is_flipped_per_merge <- rep(FALSE, merges_count)
+
+    end_leaves <- function(node) {
+        if (node < 0) {
+            return (c(-node, -node))
+        } else {
+            return (c(first_leaf_per_merge[node], last_leaf_per_merge[node]))
+        }
+    }
+
+    for (merge_index in 1:merges_count) {
+        left_node <- merge[merge_index, 1]
+        right_node <- merge[merge_index, 2]
+        left_leaves <- end_leaves(left_node)
+        right_leaves <- end_leaves(right_node)
+
+        flips_distances <- c(distances[left_leaves[2], right_leaves[1]],
+                             distances[left_leaves[1], right_leaves[1]],
+                             distances[left_leaves[2], right_leaves[2]],
+                             distances[left_leaves[1], right_leaves[2]])
+        nearest_flips <- which.min(flips_distances)
+
+        if (nearest_flips %in% c(2, 4)) {
+            left_leaves <- rev(left_leaves)
+            if (left_node > 0) {
+                is_flipped_per_merge[left_node] <- TRUE
+            }
+        }
+        if (nearest_flips %in% c(3, 4)) {
+            right_leaves <- rev(right_leaves)
+            if (right_node > 0) {
+                is_flipped_per_merge[right_node] <- TRUE
+            }
+        }
+
+        first_leaf_per_merge[merge_index] <- left_leaves[1]
+        last_leaf_per_merge[merge_index] <- right_leaves[2]
+    }
+
+    # A flipped merge lists its leaves in reverse, and so does each merge inside it.
+    order <- c()
+    stack_nodes <- merges_count
+    stack_is_reversed <- FALSE
+    while (length(stack_nodes) > 0) {
+        node <- stack_nodes[length(stack_nodes)]
+        is_reversed <- stack_is_reversed[length(stack_is_reversed)]
+        stack_nodes <- stack_nodes[-length(stack_nodes)]
+        stack_is_reversed <- stack_is_reversed[-length(stack_is_reversed)]
+        if (node < 0) {
+            order <- c(order, -node)
+        } else {
+            is_reversed <- is_reversed != is_flipped_per_merge[node]
+            if (is_reversed) {
+                stack_nodes <- c(stack_nodes, merge[node, 1], merge[node, 2])
+            } else {
+                stack_nodes <- c(stack_nodes, merge[node, 2], merge[node, 1])
+            }
+            stack_is_reversed <- c(stack_is_reversed, is_reversed, is_reversed)
+        }
+    }
+
+    return (positions_merge(merge, Matrix::invPerm(order)))
 }

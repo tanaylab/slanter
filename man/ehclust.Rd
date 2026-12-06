@@ -10,6 +10,7 @@ ehclust(
   order = NULL,
   groups = NULL,
   subgroups = NULL,
+  branch_order = NULL,
   members = NULL
 )
 }
@@ -25,6 +26,13 @@ ehclust(
 
 \item{subgroups}{If specified, the subgroup of each entry in its group (strings, numbers or a factor).
 This requires \code{groups}.}
+
+\item{branch_order}{If specified, how to order the branches of the tree: \code{'r'} the way
+\code{stats::hclust} does, \code{'gruvaeus_wainer'} to place the nearest end leaves of the two branches of
+each merge next to each other (starting from the \code{'r'} order), or a vector of the ideal position of
+each entry, to place the branch with the lower mean position on the left. By default, this is \code{'r'},
+unless an \code{order} or numbered groups are specified, in which case the branches stay in the order the
+tree was built in.}
 
 \item{members}{Optionally, the number of members for each entry (by default, one each).}
 }
@@ -51,8 +59,14 @@ The \code{order} and \code{groups} are mutually exclusive.
 
 The height of each merge is the distance between its two sub-trees. If this is lower than the height of one of
 them, it is raised to that height. A negative height is raised to zero.
+
+The \code{branch_order} chooses which branch of each merge is on the left. This does not change the tree, but it
+may break the specified \code{order}, or the order of numbered groups.
 }
 \examples{
 clusters <- slanter::ehclust(dist(mtcars), groups=mtcars$cyl)
 mtcars$cyl[clusters$order]
+
+clusters <- slanter::ehclust(dist(mtcars), branch_order='gruvaeus_wainer')
+rownames(mtcars)[clusters$order]
 }

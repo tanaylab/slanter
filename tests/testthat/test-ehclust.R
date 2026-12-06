@@ -133,4 +133,56 @@ test_that("ehclust rejects invalid parameters", {
     expect_error(ehclust(distances, subgroups=c(1, 1, 2, 2)))
     expect_error(ehclust(distances, groups=c(1, 2)))
     expect_error(ehclust(distances, order=c(1, 1, 2, 3)))
+    expect_error(ehclust(distances, branch_order='optimal'))
+    expect_error(ehclust(distances, branch_order=c(1, 2)))
+})
+
+test_that("ehclust orders branches the same as Julia", {
+    clusters <- ehclust_points(c(7.5, 6.5, 6.3, 1.8, 7.5, 4.2, 5.1, 3.0, 2.4, 2.2, 0.6, 5.2), method='single',
+                               order=c(4, 1, 3, 5, 2, 6), branch_order='r')
+    expect_equal(clusters$order, c(4, 6, 1, 2, 3, 5))
+
+    clusters <- ehclust_points(c(1.0, 5.1, 5.0, 2.9, 9.6, 8.8, 8.3, 4.7, 6.2, 9.7, 1.2, 9.7, 9.5, 4.4, 1.7, 4.0),
+                               method='complete', groups=c('a', 'a', 'c', 'c', 'b', 'a', 'c', 'a'),
+                               branch_order='gruvaeus_wainer')
+    expect_equal(clusters$order, c(5, 6, 8, 1, 2, 4, 3, 7))
+})
+
+test_that("ehclust orders branches by Gruvaeus and Wainer", {
+    # The tree is (((1, 2), 3), 4), and 'r' places each leaf before the sub-tree it is merged with. Leaf 1 is nearer to
+    # 3 than leaf 2 is, so placing 3 keeps (1, 2) as is, giving (3, 1, 2). Placing 4 then compares its distances to
+    # the ends of that sub-tree, 3 and 2, and keeps it as is.
+    clusters <- ehclust_points(c(0, 1, -1.5, -0.5, 0, 0, 0, 5), branch_order='gruvaeus_wainer')
+    expect_equal(clusters$order, c(4, 3, 1, 2))
+
+    # The tree is ((1, 2), (3, 4)). The nearest ends of its sub-trees are 2 and the leaf of (3, 4) at 10.
+    clusters <- ehclust(dist(c(0, 1, 11, 10)), method='single', branch_order='gruvaeus_wainer')
+    expect_equal(clusters$order, c(1, 2, 4, 3))
+
+    # The tree is ((1, 2), (3, 4)), and (3, 4) is the lower merge, so 'r' places it on the left. The nearest ends of the
+    # sub-trees are 3 and 2, so the order is reversed.
+    clusters <- ehclust(dist(c(0, 2, 10, 11)), method='single', branch_order='gruvaeus_wainer')
+    expect_equal(clusters$order, c(4, 3, 2, 1))
+})
+
+test_that("ehclust orders branches by positions", {
+    positions <- c(0.7, 0.1, 0.9, 0.3, 0.5, 0.2, 0.8, 0.4, 0.6, 1.0)
+    clusters <- ehclust(dist(mtcars[1:10, ]), branch_order=positions)
+    merges_count <- dim(clusters$merge)[1]
+    sums <- rep(0, merges_count)
+    counts <- rep(0, merges_count)
+    for (merge_index in 1:merges_count) {
+        sides <- clusters$merge[merge_index, ]
+        side_sums <- sapply(sides, function(node) if (node < 0) positions[-node] else sums[node])
+        side_counts <- sapply(sides, function(node) if (node < 0) 1 else counts[node])
+        expect_lte(side_sums[1] / side_counts[1], side_sums[2] / side_counts[2])
+        sums[merge_index] <- sum(side_sums)
+        counts[merge_index] <- sum(side_counts)
+    }
+})
+
+test_that("ehclust ordering the branches may break the given order", {
+    order <- c(3, 1, 4, 5, 9, 2, 6, 8, 7, 10)
+    clusters <- ehclust(dist(mtcars[1:10, ]), order=order, branch_order='r')
+    expect_false(identical(clusters$order, order))
 })
